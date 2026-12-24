@@ -1,0 +1,15 @@
+# .NET build outputs
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+
+# Installer build outputs (large binaries)
+installer/publish/
+installer/output/
+
+# Office temporary lock files
+~$*.docx
+~$*.xlsx
