@@ -22,8 +22,8 @@ public sealed class CameraTriggerSequenceService : IDisposable
     public const int DiSensorChannel = 3;  // DI_2: Sen.Present
 
     public const int DoGreenChannel = 1;   // DO_0: TL.Green
-    public const int DoRedChannel = 3;     // DO_2: TL.Red
-    public const int DoBuzzerChannel = 4;  // DO_3: TL.Buzzer
+    public const int DoRedChannel = 2;     // DO_1: TL.Red
+    public const int DoBuzzerChannel = 3;  // DO_2: TL.Buzzer
 
     private readonly IoCoordinatorService _ioService;
     private CancellationTokenSource? _cts;
@@ -261,8 +261,8 @@ public sealed class CameraTriggerSequenceService : IDisposable
                 }
             }
 
-            // Also handle replies without trailing newline if they match Result-OK / Result-NG
-            if (full.Contains("Result-OK", StringComparison.Ordinal) || full.Contains("Result-NG", StringComparison.Ordinal))
+            // Also handle replies without trailing newline if they match a result line
+            if (MatchesResult(full, "OK") || MatchesResult(full, "NG"))
             {
                 HandleIncomingTcpLine(full.Trim());
                 full = string.Empty;
@@ -287,11 +287,11 @@ public sealed class CameraTriggerSequenceService : IDisposable
         Log($"Camera RX <- {line}");
         if (_step == 20)
         {
-            if (line.Contains("Result-OK", StringComparison.Ordinal))
+            if (MatchesResult(line, "OK"))
             {
                 _step = 30;
             }
-            else if (line.Contains("Result-NG", StringComparison.Ordinal))
+            else if (MatchesResult(line, "NG"))
             {
                 if (BuzzerEnabled)
                 {
@@ -308,6 +308,18 @@ public sealed class CameraTriggerSequenceService : IDisposable
                 _step = 40;
             }
         }
+    }
+
+    /// <summary>
+    /// Matches camera result lines in any of the observed wire formats:
+    /// "Result-OK" / "Result-NG" and "Result-Result : OK" / "Result-Result : NG".
+    /// </summary>
+    public static bool MatchesResult(string line, string expected)
+    {
+        string norm = line.Replace(" ", string.Empty)
+                          .Replace("-", string.Empty)
+                          .ToUpperInvariant();
+        return norm.Contains("RESULT" + expected) || norm.EndsWith(":" + expected);
     }
 
     private async Task EvaluateTickAsync(CancellationToken token)

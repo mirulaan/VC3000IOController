@@ -10,6 +10,9 @@ obj/
 installer/publish/
 installer/output/
 
+# Standalone publish output (large binaries)
+dist/
+
 # Office temporary lock files
 ~$*.docx
 ~$*.xlsx

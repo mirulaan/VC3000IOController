@@ -89,8 +89,8 @@ public sealed class CameraTriggerIndicatorPanel : UserControl
         _canvas.Di2 = snapshot.DigitalInputs[CameraTriggerSequenceService.DiSensorChannel - 1];
 
         _canvas.Do0 = snapshot.DigitalOutputs[CameraTriggerSequenceService.DoGreenChannel - 1];
-        _canvas.Do2 = snapshot.DigitalOutputs[CameraTriggerSequenceService.DoRedChannel - 1];
-        _canvas.Do3 = snapshot.DigitalOutputs[CameraTriggerSequenceService.DoBuzzerChannel - 1];
+        _canvas.Do1 = snapshot.DigitalOutputs[CameraTriggerSequenceService.DoRedChannel - 1];
+        _canvas.Do2 = snapshot.DigitalOutputs[CameraTriggerSequenceService.DoBuzzerChannel - 1];
         _canvas.Invalidate();
     }
 
@@ -125,8 +125,8 @@ public sealed class CameraTriggerIndicatorPanel : UserControl
         public bool Di1 { get; set; }
         public bool Di2 { get; set; }
         public bool Do0 { get; set; }
+        public bool Do1 { get; set; }
         public bool Do2 { get; set; }
-        public bool Do3 { get; set; }
         public bool DeviceConnected { get; set; }
         public bool SequenceRunning { get; set; }
         public bool TcpConnected { get; set; }
@@ -173,17 +173,17 @@ public sealed class CameraTriggerIndicatorPanel : UserControl
             // 3. Draw VC3000 Industrial Controller Chassis
             DrawControllerChassis(g, vcRect);
 
-            string[] pinNames = { "DI_0", "DI_1", "DI_2", "DO_0", "DO_2", "DO_3" };
+            string[] pinNames = { "DI_0", "DI_1", "DI_2", "DO_0", "DO_1", "DO_2" };
             string[] pinTags = { "PB.Start", "PB.Retest", "Sen.Present", "TL.Green", "TL.Red", "TL.Buzzer" };
-            bool[] pinStates = { Di0, Di1, Di2, Do0, Do2, Do3 };
+            bool[] pinStates = { Di0, Di1, Di2, Do0, Do1, Do2 };
             Color[] pinColors =
             {
                 Color.FromArgb(56, 189, 248),  // DI_0 Start (Cyan)
                 Color.FromArgb(251, 191, 36),  // DI_1 Reset (Amber)
                 Color.FromArgb(52, 211, 153),  // DI_2 Sensor (Emerald)
                 Color.FromArgb(34, 197, 94),   // DO_0 Green
-                Color.FromArgb(239, 68, 68),   // DO_2 Red
-                Color.FromArgb(249, 115, 22)   // DO_3 Buzzer
+                Color.FromArgb(239, 68, 68),   // DO_1 Red
+                Color.FromArgb(249, 115, 22)   // DO_2 Buzzer
             };
 
             float headerH = 40f;
@@ -268,13 +268,13 @@ public sealed class CameraTriggerIndicatorPanel : UserControl
             using var senPinBrush = new SolidBrush(Di2 ? pinColors[2] : Color.FromArgb(110, 120, 138));
             g.DrawString("DI_2", bitFont, senPinBrush, senBody.Right - 8f, senBody.Top + 9f, sfSenRight);
 
-            // 6. Draw TOWER LIGHT + Industrial Andon Stack Graphic (right, DO_0, DO_2, DO_3)
-            DrawModuleFrame(g, tlRect, 28f, "TOWER LIGHT (ANDON)", Do0 || Do2 || Do3, Color.FromArgb(34, 197, 94));
+            // 6. Draw TOWER LIGHT + Industrial Andon Stack Graphic (right, DO_0, DO_1, DO_2)
+            DrawModuleFrame(g, tlRect, 28f, "TOWER LIGHT (ANDON)", Do0 || Do1 || Do2, Color.FromArgb(34, 197, 94));
 
             // Labeled status rows on the left side of the Tower Light box (facing DO arrows)
             string[] tlNames = { "GREEN", "RED", "BUZZER" };
-            string[] tlPins = { "DO_0", "DO_2", "DO_3" };
-            bool[] tlStates = { Do0, Do2, Do3 };
+            string[] tlPins = { "DO_0", "DO_1", "DO_2" };
+            bool[] tlStates = { Do0, Do1, Do2 };
             Color[] tlColors = { pinColors[3], pinColors[4], pinColors[5] };
 
             float tlRowTop = tlRect.Top + 36f;
@@ -307,7 +307,7 @@ public sealed class CameraTriggerIndicatorPanel : UserControl
             // Realistic vertical stack light column on the right side of the Tower Light box
             float stackX = tlRect.Right - 52f;
             float stackTop = tlRect.Top + 42f;
-            DrawAndonStackColumn(g, stackX, stackTop, 34f, 40f, Do2, Do0, Do3);
+            DrawAndonStackColumn(g, stackX, stackTop, 34f, 40f, Do1, Do0, Do2);
 
             // 7. Curved Bezier signal arrows (DI: Left -> VC3000, DO: VC3000 -> Right)
             Color idleWire = Color.FromArgb(78, 88, 106);
@@ -330,7 +330,7 @@ public sealed class CameraTriggerIndicatorPanel : UserControl
                 new PointF(vcRect.Left, pinY[2]),
                 Di2 ? pinColors[2] : idleWire, Di2);
 
-            // DO_0, DO_2, DO_3 -> TOWER LIGHT
+            // DO_0, DO_1, DO_2 -> TOWER LIGHT
             for (int i = 0; i < 3; i++)
             {
                 bool active = pinStates[3 + i];

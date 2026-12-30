@@ -149,7 +149,7 @@ public sealed class IoCoordinatorService : IDisposable
     {
         var controller = EnsureConnected();
         controller.WriteDigitalOutput(channel, state);
-        Log($"DO{channel} -> {(state ? "ON (1)" : "OFF (0)")}");
+        Log($"DO{channel - 1} -> {(state ? "ON (1)" : "OFF (0)")}");
         PushImmediateOutputSnapshot(controller);
     }
 
@@ -159,7 +159,7 @@ public sealed class IoCoordinatorService : IDisposable
         var current = controller.GetDigitalOutputs()[channel - 1];
         bool next = !current;
         controller.WriteDigitalOutput(channel, next);
-        Log($"DO{channel} toggled -> {(next ? "ON (1)" : "OFF (0)")}");
+        Log($"DO{channel - 1} toggled -> {(next ? "ON (1)" : "OFF (0)")}");
         PushImmediateOutputSnapshot(controller);
     }
 
@@ -167,7 +167,7 @@ public sealed class IoCoordinatorService : IDisposable
     {
         var controller = EnsureConnected();
         controller.PulseDigitalOutput(channel, durationMs);
-        Log($"DO{channel} -> PULSE ({durationMs} ms)");
+        Log($"DO{channel - 1} -> PULSE ({durationMs} ms)");
         PushImmediateOutputSnapshot(controller);
     }
 
@@ -344,7 +344,7 @@ public sealed class IoCoordinatorService : IDisposable
         {
             foreach (var ev in diChanges)
             {
-                Log($"DI{ev.Channel} -> {(ev.State ? "HIGH (1)" : "LOW (0)")}");
+                Log($"DI{ev.Channel - 1} -> {(ev.State ? "HIGH (1)" : "LOW (0)")}");
                 DigitalInputChanged?.Invoke(this, ev);
             }
         }

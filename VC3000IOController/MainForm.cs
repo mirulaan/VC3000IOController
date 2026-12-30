@@ -14,13 +14,18 @@ public sealed class MainForm : Form
     private readonly CameraTriggerIndicatorPanel _indicatorPanel = new();
     private readonly LedIndicator[] _diIndicators = new LedIndicator[IoSnapshot.DiCount];
     private readonly Button[] _doButtons = new Button[IoSnapshot.DoCount];
-    private readonly TabControl _tabControl = new() { Dock = DockStyle.Fill };
+    private readonly TabControl _tabControl = new()
+    {
+        Dock = DockStyle.Fill,
+        // Bright tab strip (the tab pages keep their own dark background).
+        BackColor = Color.FromArgb(240, 243, 248)
+    };
 
     private string[] _diNames = AppSettings.CreateDefaultNames("DI", IoSnapshot.DiCount);
     private string[] _doNames = AppSettings.CreateDefaultNames("DO", IoSnapshot.DoCount);
 
     // Device Connection Controls (DIDO Settings tab)
-    private readonly ComboBox _cbMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 185 };
+    private readonly ComboBox _cbMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 278 };
     private readonly ComboBox _cbComPort = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 95 };
     private readonly Button _btnConnect = new() { Text = "Connect", Width = 100, Height = 28 };
     private readonly CheckBox _chkAutoConnect = new() { Text = "Auto-Conn", AutoSize = true, ForeColor = Color.Silver };
@@ -45,13 +50,15 @@ public sealed class MainForm : Form
 
     // DIDO Settings Tab DI / DO Controls
     private readonly Button _btnRefreshDi = new() { Text = "Refresh DI", Width = 90, Height = 26 };
+    private readonly ComboBox _cbDiPol = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 70 };
+    private readonly ComboBox _cbDoPol = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 70 };
     private readonly Label _lblSimHint = new() { AutoSize = true, Text = "Tip: Click DI indicators in Simulation mode to trigger inputs.", ForeColor = Color.FromArgb(145, 200, 255), Visible = false };
     private readonly RadioButton _rbToggleMode = new() { Text = "Toggle (ON/OFF)", Checked = true, AutoSize = true, ForeColor = Color.White };
     private readonly RadioButton _rbPulseMode = new() { Text = "Pulse (ms)", AutoSize = true, ForeColor = Color.White };
     private readonly NumericUpDown _numPulseMs = new() { Minimum = 10, Maximum = 30000, Value = 500, Increment = 50, Width = 75 };
     private readonly Button _btnAllOn = new() { Text = "All ON", Width = 80, Height = 26 };
     private readonly Button _btnAllOff = new() { Text = "All OFF", Width = 80, Height = 26 };
-    private readonly CheckBox _chkBuzzerEnabled = new() { Text = "NG Buzzer (DO 4)", Checked = true, AutoSize = true, ForeColor = Color.White };
+    private readonly CheckBox _chkBuzzerEnabled = new() { Text = "NG Buzzer (DO 2)", Checked = true, AutoSize = true, ForeColor = Color.White };
     private readonly NumericUpDown _numBuzzerIntervalMs = new() { Minimum = 50, Maximum = 5000, Value = 200, Increment = 50, Width = 68 };
     private readonly NumericUpDown _numBuzzerDurationMs = new() { Minimum = 200, Maximum = 60000, Value = 5000, Increment = 500, Width = 75 };
 
@@ -165,6 +172,10 @@ public sealed class MainForm : Form
         StyleDarkNumeric(_numBuzzerDurationMs);
         StyleDarkCombo(_cbMode);
         StyleDarkCombo(_cbComPort);
+        _cbDiPol.Items.AddRange(new object[] { "PNP", "NPN" });
+        _cbDoPol.Items.AddRange(new object[] { "PNP", "NPN" });
+        StyleDarkCombo(_cbDiPol);
+        StyleDarkCombo(_cbDoPol);
 
         var root = new TableLayoutPanel
         {
@@ -258,7 +269,9 @@ public sealed class MainForm : Form
         diLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
         diLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        var diToolbar = CreateAlignedToolbar(StyleActionButton(_btnRefreshDi, Color.FromArgb(52, 60, 74)));
+        var diToolbar = CreateAlignedToolbar(
+            StyleActionButton(_btnRefreshDi, Color.FromArgb(52, 60, 74)),
+            MakeLabel("DI Pol:"), _cbDiPol);
         diToolbar.Height = 32;
         diToolbar.Padding = new Padding(4, 0, 4, 0);
         diLayout.Controls.Add(diToolbar, 0, 0);
@@ -297,7 +310,8 @@ public sealed class MainForm : Form
             _rbPulseMode,
             _numPulseMs,
             StyleActionButton(_btnAllOn, Color.FromArgb(39, 174, 96)),
-            StyleActionButton(_btnAllOff, Color.FromArgb(192, 57, 43)));
+            StyleActionButton(_btnAllOff, Color.FromArgb(192, 57, 43)),
+            MakeLabel("DO Pol:"), _cbDoPol);
         doToolbar.Height = 32;
         doToolbar.Padding = new Padding(4, 0, 4, 0);
         doLayout.Controls.Add(doToolbar, 0, 0);
@@ -393,6 +407,25 @@ public sealed class MainForm : Form
 
         _cbComPort.SelectedIndexChanged += (_, _) => SaveCurrentSettings();
 
+        _cbDiPol.SelectedIndexChanged += (_, _) =>
+        {
+            if (_isLoadingSettings) return;
+            if (Enum.TryParse<PolarityMode>(_cbDiPol.SelectedItem?.ToString(), out var pol))
+            {
+                SafeExecute(() => _ioService.SetDiPolarity(pol));
+            }
+            SaveCurrentSettings();
+        };
+        _cbDoPol.SelectedIndexChanged += (_, _) =>
+        {
+            if (_isLoadingSettings) return;
+            if (Enum.TryParse<PolarityMode>(_cbDoPol.SelectedItem?.ToString(), out var pol))
+            {
+                SafeExecute(() => _ioService.SetDoPolarity(pol));
+            }
+            SaveCurrentSettings();
+        };
+
         _rbToggleMode.CheckedChanged += (_, _) => SaveCurrentSettings();
         _rbPulseMode.CheckedChanged += (_, _) => SaveCurrentSettings();
         AttachAutoMaxClamp(_numPulseMs, _ => SaveCurrentSettings());
@@ -439,6 +472,9 @@ public sealed class MainForm : Form
         _ioService.SnapshotUpdated += (_, snap) => RunOnUi(() => RenderSnapshot(snap));
         _ioService.PolarityChanged += (_, _) => RunOnUi(() =>
         {
+            // Keep the selectors in sync when polarity changes via TCP or config reload.
+            _cbDiPol.SelectedItem = _ioService.DiPolarity.ToString();
+            _cbDoPol.SelectedItem = _ioService.DoPolarity.ToString();
             if (_ioService.IsConnected)
             {
                 _lblDeviceStatus.Text = _ioService.DeviceInfo;
@@ -537,6 +573,8 @@ public sealed class MainForm : Form
             _ioService.PollIntervalMs = settings.PollIntervalMs;
             _ioService.SetDiPolarity(settings.DiPolarity);
             _ioService.SetDoPolarity(settings.DoPolarity);
+            _cbDiPol.SelectedItem = settings.DiPolarity.ToString();
+            _cbDoPol.SelectedItem = settings.DoPolarity.ToString();
 
             _rbPulseMode.Checked = settings.DoActionMode == DoActionMode.Pulse;
             _rbToggleMode.Checked = settings.DoActionMode != DoActionMode.Pulse;

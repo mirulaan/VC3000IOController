@@ -30,12 +30,16 @@ public sealed class AppSettings
     public string[] DoNames { get; set; } = CreateDefaultNames("DO", IoSnapshot.DoCount);
     public FlowSettings Flow { get; set; } = new();
 
+    /// <summary>
+    /// 0-based display names ("DI 0".."DI 7", "DO 0".."DO 15") matching the
+    /// hardware/SDK channel numbering used on the main screen.
+    /// </summary>
     public static string[] CreateDefaultNames(string prefix, int count)
     {
         var names = new string[count];
         for (int i = 0; i < count; i++)
         {
-            names[i] = $"{prefix} {i + 1}";
+            names[i] = $"{prefix} {i}";
         }
         return names;
     }
@@ -115,10 +119,11 @@ public static class AppConfigManager
         if (input == null) return result;
         for (int i = 0; i < Math.Min(input.Length, count); i++)
         {
-            if (!string.IsNullOrWhiteSpace(input[i]))
-            {
-                result[i] = input[i].Trim();
-            }
+            if (string.IsNullOrWhiteSpace(input[i])) continue;
+            string name = input[i].Trim();
+            // Migrate legacy 1-based default names ("DI 1".."DI 8") to the 0-based defaults.
+            if (name.Equals($"{prefix} {i + 1}", StringComparison.OrdinalIgnoreCase)) continue;
+            result[i] = name;
         }
         return result;
     }

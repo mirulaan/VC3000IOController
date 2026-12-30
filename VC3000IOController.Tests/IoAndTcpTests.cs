@@ -435,15 +435,71 @@ public sealed class IoAndTcpTests
         await writer.WriteLineAsync("Result-NG");
         await Task.Delay(60);
 
-        // Red (DO_2 / ch 3) ON and Buzzer (DO_3 / ch 4) ON initially
+        // Red (DO_1 / ch 2) ON and Buzzer (DO_2 / ch 3) ON initially
         var snapNg = service.GetCurrentSnapshot();
+        Assert.True(snapNg.DigitalOutputs[1]);
         Assert.True(snapNg.DigitalOutputs[2]);
-        Assert.True(snapNg.DigitalOutputs[3]);
 
         // After BuzzerDurationMs (250ms), Buzzer turns OFF while Red stays ON
         await Task.Delay(300);
         var snapAfter = service.GetCurrentSnapshot();
-        Assert.True(snapAfter.DigitalOutputs[2]);
-        Assert.False(snapAfter.DigitalOutputs[3]);
+        Assert.True(snapAfter.DigitalOutputs[1]);
+        Assert.False(snapAfter.DigitalOutputs[2]);
+    }
+
+    [Fact]
+    public void CameraResult_MatchesBothWireFormats()
+    {
+        Assert.True(CameraTriggerSequenceService.MatchesResult("Result-OK", "OK"));
+        Assert.True(CameraTriggerSequenceService.MatchesResult("Result-NG", "NG"));
+        Assert.True(CameraTriggerSequenceService.MatchesResult("Result-Result : OK", "OK"));
+        Assert.True(CameraTriggerSequenceService.MatchesResult("Result-Result : NG", "NG"));
+        Assert.True(CameraTriggerSequenceService.MatchesResult("Result-Result:NG", "NG"));
+        Assert.False(CameraTriggerSequenceService.MatchesResult("Result-Result : NG", "OK"));
+        Assert.False(CameraTriggerSequenceService.MatchesResult("Result-Result : OK", "NG"));
+        Assert.False(CameraTriggerSequenceService.MatchesResult("debug;waiting TCP reply", "NG"));
+    }
+
+    [Fact]
+    public void DefaultChannelNames_AreZeroBased()
+    {
+        var diNames = AppSettings.CreateDefaultNames("DI", IoSnapshot.DiCount);
+        var doNames = AppSettings.CreateDefaultNames("DO", IoSnapshot.DoCount);
+
+        Assert.Equal("DI 0", diNames[0]);
+        Assert.Equal($"DI {IoSnapshot.DiCount - 1}", diNames[^1]);
+        Assert.Equal("DO 0", doNames[0]);
+        Assert.Equal($"DO {IoSnapshot.DoCount - 1}", doNames[^1]);
+    }
+
+    [Fact]
+    public void Config_Load_MigratesLegacyOneBasedDefaultNames_ButKeepsCustomNames()
+    {
+        string tempPath = Path.Combine(Path.GetTempPath(), $"vc3000_test_{Guid.NewGuid():N}.json");
+        try
+        {
+            // Raw legacy-style config with 1-based default names (written directly,
+            // because AppConfigManager.Save would normalize them away).
+            string legacyJson = """
+            {
+              "DiNames": ["DI 1", "DI 2", "DI 3", "DI 4", "DI 5", "DI 6", "DI 7", "DI 8"],
+              "DoNames": ["DO 1", "DO 2", "DO 3", "NG Buzzer", "DO 5", "DO 6", "DO 7", "DO 8",
+                          "DO 9", "DO 10", "DO 11", "DO 12", "DO 13", "DO 14", "DO 15", "DO 16"]
+            }
+            """;
+            File.WriteAllText(tempPath, legacyJson);
+
+            var loaded = AppConfigManager.Load(tempPath);
+
+            Assert.Equal("DI 0", loaded.DiNames[0]);
+            Assert.Equal($"DI {IoSnapshot.DiCount - 1}", loaded.DiNames[^1]);
+            Assert.Equal("DO 0", loaded.DoNames[0]);
+            Assert.Equal("DO 14", loaded.DoNames[14]);
+            Assert.Equal("NG Buzzer", loaded.DoNames[3]);
+        }
+        finally
+        {
+            File.Delete(tempPath);
+        }
     }
 }

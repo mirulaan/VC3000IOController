@@ -83,8 +83,8 @@ public sealed class FlowRunnerService : IDisposable
             {
                 if (config.WaitStartTrigger)
                 {
-                    StatusTextChanged?.Invoke(this, $"Waiting DI{config.StartTriggerDiChannel} == {(config.StartTriggerHigh ? "HIGH" : "LOW")}...");
-                    Log($"Flow waiting for DI{config.StartTriggerDiChannel} {(config.StartTriggerHigh ? "HIGH" : "LOW")}");
+                    StatusTextChanged?.Invoke(this, $"Waiting DI{config.StartTriggerDiChannel - 1} == {(config.StartTriggerHigh ? "HIGH" : "LOW")}...");
+                    Log($"Flow waiting for DI{config.StartTriggerDiChannel - 1} {(config.StartTriggerHigh ? "HIGH" : "LOW")}");
                     await WaitForDiAsync(config.StartTriggerDiChannel, config.StartTriggerHigh, timeoutMs: 0, token).ConfigureAwait(false);
                 }
 
@@ -268,7 +268,7 @@ public sealed class FlowRunnerService : IDisposable
 
             if (timeoutMs > 0 && Environment.TickCount64 - start >= timeoutMs)
             {
-                throw new TimeoutException($"WAIT_DI DI{channel}={(targetState ? "HIGH" : "LOW")} timed out after {timeoutMs}ms.");
+                throw new TimeoutException($"WAIT_DI DI{channel - 1}={(targetState ? "HIGH" : "LOW")} timed out after {timeoutMs}ms.");
             }
 
             await Task.Delay(15, token).ConfigureAwait(false);
